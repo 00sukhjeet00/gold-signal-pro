@@ -52,6 +52,37 @@ $('signalText').textContent=signal;$('signal').dataset.kind=kind;$('reason').tex
 if(mode==='live'&&!disabled&&['BUY','SELL'].includes(signal)){const sig=tf+':'+closed.at(-1).t+':'+signal;if(lastSeen&&closed.at(-1).t>lastSeen&&sig!==lastSignal&&$('sound').checked&&audio){try{const o=audio.createOscillator(),g=audio.createGain();o.connect(g);g.connect(audio.destination);g.gain.value=.08;o.frequency.value=signal==='BUY'?740:440;o.start();o.stop(audio.currentTime+.18);}catch{}}lastSignal=sig;}if(mode==='live'&&!disabled&&closed.length)lastSeen=closed.at(-1).t;draw();}
 function draw(){const rect=cv.getBoundingClientRect(),w=rect.width,h=rect.height,dpr=devicePixelRatio||1;cv.width=w*dpr;cv.height=h*dpr;ctx.scale(dpr,dpr);ctx.fillStyle='#111925';ctx.fillRect(0,0,w,h);const left=12,right=w-66,top=24,bottom=h*.69,rTop=bottom+35,rBottom=h-28;ctx.font='11px system-ui';if(!bars.length){ctx.fillStyle='#93a1b7';ctx.fillText('Waiting for market candles',20,40);return;}const end=Math.max(1,bars.length-offset),start=Math.max(0,end-count),view=bars.slice(start,end),step=(right-left)/view.length,x=i=>left+(i-start+.5)*step;let lo=Math.min(...view.map(b=>b.l)),hi=Math.max(...view.map(b=>b.h));const a=analysis?.last,trade=!stale||mode==='demo'?(a?.active||pendingPlan(a)):null,z=a?.zone;const pad=(hi-lo)*.1||1;lo-=pad;hi+=pad;const y=p=>bottom-(p-lo)/(hi-lo)*(bottom-top),ry=p=>rBottom-p/100*(rBottom-rTop);function line(x1,y1,x2,y2,color,dash=[]){ctx.strokeStyle=color;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);}for(let i=0;i<=5;i++){const p=lo+(hi-lo)*i/5,yy=y(p);line(left,yy,right,yy,'#253143');ctx.fillStyle='#93a1b7';ctx.fillText(fmt(p),right+5,yy+3);}ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();if(z){ctx.fillStyle='#d9ac4c22';ctx.fillRect(left,y(z.hi),right-left,y(z.lo)-y(z.hi));for(const p of [z.lo,z.hi])line(left,y(p),right,y(p),'#d9ac4c',[5,4]);}view.forEach((b,j)=>{const xx=x(start+j),c=b.c>=b.o?'#42c99b':'#f27e86';line(xx,y(b.h),xx,y(b.l),c);ctx.fillStyle=c;ctx.fillRect(xx-step*.31,Math.min(y(b.o),y(b.c)),Math.max(1,step*.62),Math.max(1,Math.abs(y(b.o)-y(b.c))));});if(trade){for(const [k,c] of [['entry','#79aafa'],['sl','#f27e86'],['tp','#42c99b']]){line(left,y(trade[k]),right,y(trade[k]),c,[5,4]);ctx.fillStyle=c;ctx.fillText(k.toUpperCase()+' '+fmt(trade[k]),left+4,y(trade[k])-4);}}for(const m of analysis?.marks||[]){if(m.i<start||m.i>=end||!['BUY','SELL','TP','SL'].includes(m.kind))continue;const c=m.kind==='BUY'||m.kind==='TP'?'#42c99b':'#f27e86';ctx.fillStyle=c;ctx.fillText(m.kind,x(m.i)-10,y(m.price)-9);}ctx.restore();line(left,bottom+15,right,bottom+15,'#304058');ctx.fillStyle='#93a1b7';ctx.fillText('RSI 14',left,rTop-10);for(const p of [30,50,70]){line(left,ry(p),right,ry(p),'#354258',[3,4]);ctx.fillStyle='#93a1b7';ctx.fillText(p,right+7,ry(p)+3);}const r=indicators(bars).rsi;ctx.strokeStyle='#a998fa';ctx.beginPath();let started=false;for(let i=start;i<end;i++){if(r[i]===null)continue;if(!started){ctx.moveTo(x(i),ry(r[i]));started=true;}else ctx.lineTo(x(i),ry(r[i]));}ctx.stroke();for(let j=0;j<view.length;j+=Math.max(1,Math.ceil(view.length/5))){ctx.fillStyle='#93a1b7';ctx.fillText(ist(view[j].t).split(',').at(-1).trim(),x(start+j)-8,h-8);}if(hoverIndex!==null&&hoverIndex>=start&&hoverIndex<end){const b=bars[hoverIndex];line(x(hoverIndex),top,x(hoverIndex),rBottom,'#738298',[3,3]);$('hover').hidden=false;$('hover').textContent=`${ist(b.t)} · O ${fmt(b.o)} H ${fmt(b.h)} L ${fmt(b.l)} C ${fmt(b.c)}`;}else $('hover').hidden=true;}
 $('frames').onclick=e=>{if(!e.target.dataset.tf)return;tf=Number(e.target.dataset.tf);for(const b of $('frames').children)b.classList.toggle('selected',Number(b.dataset.tf)===tf);lastSignal='';lastSeen=0;clearData();refresh();};$('mode').onchange=e=>{mode=e.target.value;lastSignal='';lastSeen=0;clearData();refresh();};$('refresh').onclick=()=>refresh();$('rr').onchange=()=>{lastSignal='';compute();};for(const key of ['risk','contract','lotStep'])$(key).oninput=render;$('sound').onchange=()=>{if($('sound').checked){audio ||= new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});}};function zoom(d){count=Math.min(300,Math.max(25,count+d));draw();}$('zoomout').onclick=()=>zoom(15);$('zoomin').onclick=()=>zoom(-15);$('latest').onclick=()=>{offset=0;draw();};cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?10:-10);},{passive:false});cv.onpointerdown=e=>{drag={x:e.clientX,offset};cv.setPointerCapture(e.pointerId);};cv.onpointerup=cv.onpointercancel=()=>drag=null;cv.onpointerleave=()=>{hoverIndex=null;draw();};cv.onpointermove=e=>{const w=cv.clientWidth-78;if(drag){offset=Math.min(Math.max(0,bars.length-count),Math.max(0,drag.offset+Math.round((e.clientX-drag.x)*count/w)));}const end=bars.length-offset,start=Math.max(0,end-count);hoverIndex=start+Math.floor((e.offsetX-12)/w*(end-start));draw();};new ResizeObserver(draw).observe(cv);
+// Persist valid personal preferences; keep live data as startup default.
+const preferencesKey='gold-signal-pro:preferences:v1';
+const preferenceNumbers=['risk','contract','lotStep'];
+const allowedRR=['1','1.5','2','3'];
+function validPreferenceNumber(key,value){
+ if(typeof value!=='string'&&typeof value!=='number')return false;
+ const n=Number(value),min=Number($(key).min)||0;
+ return String(value).trim()!==''&&Number.isFinite(n)&&n>0&&n>=min;
+}
+function readPreferences(){try{const p=JSON.parse(localStorage.getItem(preferencesKey)||'{}');return p&&typeof p==='object'&&!Array.isArray(p)?p:{};}catch{return {};}}
+function restorePreferences(){
+ const p=readPreferences();
+ for(const key of preferenceNumbers)if(validPreferenceNumber(key,p[key]))$(key).value=String(p[key]);
+ if(allowedRR.includes(String(p.rr)))$('rr').value=String(p.rr);
+ if([1,5,15].includes(p.tf))tf=p.tf;
+ for(const b of $('frames').children)b.classList.toggle('selected',Number(b.dataset.tf)===tf);
+ if(typeof p.sound==='boolean')$('sound').checked=p.sound;
+}
+function savePreferences(){try{
+ const p=readPreferences();
+ for(const key of preferenceNumbers)if(validPreferenceNumber(key,$(key).value))p[key]=$(key).value;
+ p.rr=$('rr').value;p.tf=tf;p.sound=$('sound').checked;
+ localStorage.setItem(preferencesKey,JSON.stringify(p));
+}catch{/* Storage unavailable: continue normally. */}}
+restorePreferences();
+for(const key of preferenceNumbers)$(key).addEventListener('input',savePreferences);
+for(const key of ['rr','sound'])$(key).addEventListener('change',savePreferences);
+$('frames').addEventListener('click',e=>{if(e.target.dataset.tf)savePreferences();});
+function unlockSavedSound(){if(!$('sound').checked)return;try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;audio ||= new Audio();if(audio.state==='suspended')audio.resume().catch(()=>{});}catch{}}
+document.addEventListener('pointerdown',unlockSavedSound);
+document.addEventListener('keydown',unlockSavedSound);
 mode='live';$('mode').value=mode;refresh();setInterval(()=>{if(!busy&&mode==='live')refresh();},10000);setInterval(()=>{if(bars.length&&mode==='live')compute();},3000);
 
 </script></body></html>
